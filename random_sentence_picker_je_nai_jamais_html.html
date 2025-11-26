@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sélecteur aléatoire de phrases — "Je n'ai jamais"</title>
+  <style>
+    :root{--bg:#0f172a;--card:#0b1220;--accent:#10b981;--muted:#9aa4b2;color-scheme:dark}
+    html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#071029 0%, #071b2a 100%);padding:24px}
+    .card{width:900px;max-width:100%;background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));border-radius:12px;padding:20px;box-shadow:0 10px 30px rgba(2,6,23,0.6);}
+    h1{margin:0 0 10px;font-size:20px}
+    .row{display:flex;gap:16px}
+    textarea{width:100%;height:220px;border-radius:8px;padding:12px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:#e6eef6;resize:vertical}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    button{background:var(--accent);color:#022019;border:none;padding:10px 14px;border-radius:8px;font-weight:600;cursor:pointer}
+    button.secondary{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+    .output{margin-top:18px;min-height:72px;display:flex;align-items:center;justify-content:center;border-radius:8px;padding:18px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));font-size:18px}
+    .wheel{margin-left:16px;width:300px;min-width:200px;background:linear-gradient(180deg,#041827,#072431);border-radius:12px;padding:12px;display:flex;flex-direction:column;align-items:center}
+    .list{width:100%;height:200px;overflow:auto;padding:6px;border-radius:8px;border:1px dashed rgba(255,255,255,0.03)}
+    .list div{padding:6px;border-bottom:1px solid rgba(255,255,255,0.02)}
+    .spinner{margin-top:12px;width:160px;height:160px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(rgba(255,255,255,0.03), rgba(255,255,255,0.01));position:relative}
+    .spinner .center{position:absolute;font-weight:700}
+    label.small{font-size:13px;color:var(--muted)}
+    .hint{font-size:13px;color:var(--muted);margin-top:8px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Sélecteur aléatoire de phrases — pour Zoom</h1>
+    <p class="hint">Collez vos phrases (une par ligne). Cliquez <strong>"Tourner"</strong> pour un effet "spinner" ou <strong>"Choisir au hasard"</strong> pour une sélection instantanée. Partage d'écran : partagez cette fenêtre sur Zoom.</p>
+    <div class="row" style="margin-top:12px">
+      <div style="flex:1">
+        <label class="small">Phrases (une par ligne)</label>
+        <textarea id="sentences" placeholder="Exemple : Je n'ai jamais mangé des escargots."></textarea>
+        <div style="margin-top:10px" class="controls">
+          <button id="pickBtn">Choisir au hasard</button>
+          <button id="spinBtn" class="secondary">Tourner (effet)</button>
+          <button id="clearBtn" class="secondary">Effacer</button>
+          <button id="copyBtn" class="secondary">Copier la phrase</button>
+          <div style="margin-left:auto;color:var(--muted);font-size:13px">Phrases détectées : <span id="count">0</span></div>
+        </div>
+        <div id="output" class="output">Aucune phrase sélectionnée — cliquez sur "Choisir" ou "Tourner".</div>
+      </div>
+      <div class="wheel">
+        <label class="small">Aperçu des phrases</label>
+        <div id="preview" class="list"></div>
+        <div class="spinner" id="spinner" title="Effet spinning">
+          <div class="center" id="spinnerText">Prêt</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const textarea = document.getElementById('sentences');
+    const pickBtn = document.getElementById('pickBtn');
+    const spinBtn = document.getElementById('spinBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const output = document.getElementById('output');
+    const preview = document.getElementById('preview');
+    const countSpan = document.getElementById('count');
+    const spinner = document.getElementById('spinner');
+    const spinnerText = document.getElementById('spinnerText');
+
+    function getSentences(){
+      const raw = textarea.value.split('\n').map(s=>s.trim()).filter(Boolean);
+      return raw;
+    }
+
+    function renderPreview(){
+      const arr = getSentences();
+      preview.innerHTML = '';
+      arr.forEach((s,i)=>{
+        const d = document.createElement('div');
+        d.textContent = (i+1)+'. '+s;
+        preview.appendChild(d);
+      });
+      countSpan.textContent = arr.length;
+    }
+
+    textarea.addEventListener('input', renderPreview);
+    window.addEventListener('load', renderPreview);
+
+    pickBtn.addEventListener('click', ()=>{
+      const arr = getSentences();
+      if(!arr.length){alert('Collez d\'abord des phrases (une par ligne).'); return}
+      const idx = Math.floor(Math.random()*arr.length);
+      showSelected(arr[idx]);
+    });
+
+    function showSelected(text){
+      output.textContent = text;
+      spinnerText.textContent = text.length>28 ? text.slice(0,28)+'…' : text;
+    }
+
+    // Spin effect: cycles fast through items and slows down, then stops on random
+    spinBtn.addEventListener('click', async ()=>{
+      const arr = getSentences();
+      if(!arr.length){alert('Collez d\'abord des phrases (une par ligne).'); return}
+      spinBtn.disabled = true; pickBtn.disabled = true; clearBtn.disabled = true;
+      const rounds = 40 + Math.floor(Math.random()*30); // how many switches
+      let i = 0;
+      for(let step=0; step<rounds; step++){
+        const idx = Math.floor(Math.random()*arr.length);
+        spinnerText.textContent = arr[idx].length>20 ? arr[idx].slice(0,20)+'…' : arr[idx];
+        // visual scale effect
+        spinner.style.transform = `rotate(${Math.random()*360}deg)`;
+        const delay = Math.min(120, 10 + step*0.8 + Math.random()*40);
+        await new Promise(r=>setTimeout(r, delay));
+      }
+      const final = arr[Math.floor(Math.random()*arr.length)];
+      showSelected(final);
+      spinBtn.disabled = false; pickBtn.disabled = false; clearBtn.disabled = false;
+    });
+
+    clearBtn.addEventListener('click', ()=>{
+      if(confirm('Effacer toutes les phrases ?')){
+        textarea.value = '';
+        renderPreview();
+        output.textContent = 'Aucune phrase sélectionnée — cliquez sur "Choisir" ou "Tourner".';
+        spinnerText.textContent = 'Prêt';
+      }
+    });
+
+    copyBtn.addEventListener('click', ()=>{
+      const txt = output.textContent;
+      if(!txt || txt.startsWith('Aucune')){alert('Aucune phrase à copier.'); return}
+      navigator.clipboard.writeText(txt).then(()=>{
+        copyBtn.textContent = 'Copié ✓';
+        setTimeout(()=>copyBtn.textContent='Copier la phrase',900);
+      }).catch(()=>alert('Impossible de copier — utilisez Ctrl/Cmd+C'));
+    });
+
+    // keyboard: press Enter while focused in textarea with Shift to choose quickly
+    textarea.addEventListener('keydown', (e)=>{
+      if(e.key==='Enter' && (e.shiftKey||e.metaKey)){
+        e.preventDefault(); pickBtn.click();
+      }
+    });
+  </script>
+</body>
+</html>
